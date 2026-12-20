@@ -1,184 +1,675 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
+import { useState } from "react";
 
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+import {
+  Card,
+  Metric,
+  Text,
+  Title,
+  Grid,
+  Flex,
+  BarChart,
+  DonutChart,
+  ProgressBar,
+  Badge,
+} from "@tremor/react";
+
+// ==========================================
+// 1. MOCK DATA
+// ==========================================
+
+const dashboardMetrics = {
+  totalCommits: 248,
+  ideHours: 42.5,
+  slackMessages: 186,
+  githubEvents: 248,
+  ideEvents: 425,
+  slackEvents: 186,
+  totalEvents: 859,
+  flowSessions: 12,
+  averageFlowScore: 78,
+  uninterruptedHours: 18.5,
+};
+
+const activityData = [
+  { day: "Mon", Commits: 24, Messages: 35, IDE: 65 },
+  { day: "Tue", Commits: 32, Messages: 42, IDE: 78 },
+  { day: "Wed", Commits: 18, Messages: 29, IDE: 55 },
+  { day: "Thu", Commits: 40, Messages: 51, IDE: 90 },
+  { day: "Fri", Commits: 28, Messages: 38, IDE: 72 },
+  { day: "Sat", Commits: 15, Messages: 20, IDE: 40 },
+  { day: "Sun", Commits: 10, Messages: 16, IDE: 30 },
+];
+
+const sourceData = [
+  { name: "GitHub", events: 248 },
+  { name: "Slack", events: 186 },
+  { name: "IDE", events: 425 },
+];
+
+const developers = [
+  {
+    name: "Kishore",
+    role: "Data Engineer",
+    commits: 48,
+    ideHours: 32,
+    flow: 85,
+  },
+  {
+    name: "Nitish",
+    role: "Frontend Developer",
+    commits: 36,
+    ideHours: 28,
+    flow: 72,
+  },
+  {
+    name: "Khushi",
+    role: "Data Analyst",
+    commits: 29,
+    ideHours: 24,
+    flow: 68,
+  },
+  {
+    name: "Durgesh",
+    role: "Backend Developer",
+    commits: 41,
+    ideHours: 30,
+    flow: 78,
+  },
+];
+
+// ==========================================
+// 2. SIDEBAR
+// ==========================================
+
+function Sidebar({ activePage, setActivePage, mobileOpen }) {
+  const navigation = [
+    { name: "Overview", icon: "▦" },
+    { name: "Developers", icon: "👥" },
+    { name: "GitHub Activity", icon: "⑂" },
+    { name: "Slack Activity", icon: "▤" },
+    { name: "Flow Analytics", icon: "◈" },
+  ];
+
+  return (
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          onClick={() => setActivePage(activePage)}
+        />
+      )}
+
+      <aside
+        className={`
+          fixed lg:static inset-y-0 left-0 z-50
+          w-64 min-h-screen bg-[#111827] text-white
+          flex flex-col transition-transform duration-300
+          ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+        `}
+      >
+        {/* Logo */}
+
+        <div className="px-6 py-7 border-b border-gray-700">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-violet-600 rounded-xl flex items-center justify-center text-2xl">
+              ◈
+            </div>
+
+            <div>
+              <h1 className="text-xl font-bold">
+                CogniStream
+              </h1>
+
+              <p className="text-xs text-gray-400">
+                Developer Intelligence
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation */}
+
+        <div className="px-4 py-6 flex-1">
+          <p className="text-xs uppercase tracking-wider text-gray-500 mb-4 px-3">
+            Workspace
+          </p>
+
+          <nav className="space-y-2">
+            {navigation.map((item) => (
+              <button
+                key={item.name}
+                onClick={() => setActivePage(item.name)}
+                className={`
+                  w-full flex items-center gap-3
+                  px-3 py-3 rounded-lg text-sm
+                  transition-colors text-left
+                  ${
+                    activePage === item.name
+                      ? "bg-violet-600 text-white"
+                      : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                  }
+                `}
+              >
+                <span className="text-lg w-6 text-center">
+                  {item.icon}
+                </span>
+
+                {item.name}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {/* Settings */}
+
+        <div className="p-4 border-t border-gray-700">
+          <button
+            onClick={() => setActivePage("Settings")}
+            className="w-full flex items-center gap-3 px-3 py-3 text-gray-400 hover:text-white text-sm"
+          >
+            ⚙ Settings
+          </button>
+
+          <div className="mt-4 bg-gray-800 rounded-xl p-3">
+            <p className="text-sm font-semibold">
+              Team Workspace
+            </p>
+
+            <p className="text-xs text-gray-400 mt-1">
+              Group No. 24
+            </p>
+
+            <div className="mt-3">
+              <Badge color="success">Active</Badge>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
 }
 
-.hero {
-  position: relative;
+// ==========================================
+// 3. HEADER
+// ==========================================
 
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
+function Header({ activePage, setMobileOpen }) {
+  return (
+    <header className="bg-white border-b border-gray-200 px-5 md:px-8 py-4">
+      <Flex justifyContent="between" alignItems="center">
 
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
+        <div className="flex items-center gap-3">
 
-  .framework,
-  .vite {
-    position: absolute;
-  }
+          <button
+            className="lg:hidden text-gray-600 text-2xl"
+            onClick={() => setMobileOpen(true)}
+          >
+            ☰
+          </button>
 
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
+          <div>
+            <Title>{activePage}</Title>
 
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
+            <Text>
+              Monitor developer activity and cognitive load
+            </Text>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+
+          <button className="text-gray-500 text-xl">
+            ⌕
+          </button>
+
+          <button className="text-gray-500 text-xl">
+            ♧
+          </button>
+
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center font-bold">
+              KT
+            </div>
+
+            <div className="hidden md:block">
+              <p className="text-sm font-semibold text-gray-800">
+                Kishore Tirumani
+              </p>
+
+              <p className="text-xs text-gray-500">
+                Team Leader
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </Flex>
+    </header>
+  );
 }
 
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
+// ==========================================
+// 4. REUSABLE KPI CARD
+// ==========================================
 
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
+function MetricCard({ title, value, subtitle, icon, color }) {
+  return (
+    <Card className="rounded-xl shadow-sm">
+      <Flex justifyContent="between" alignItems="start">
+
+        <div>
+          <Text>{title}</Text>
+
+          <Metric className="mt-2">
+            {value}
+          </Metric>
+
+          <Text className="mt-3">
+            {subtitle}
+          </Text>
+        </div>
+
+        <div
+          className={`w-11 h-11 rounded-xl flex items-center justify-center text-xl ${color}`}
+        >
+          {icon}
+        </div>
+
+      </Flex>
+    </Card>
+  );
 }
 
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
+// ==========================================
+// 5. OVERVIEW DASHBOARD
+// ==========================================
 
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
+function Overview() {
+  return (
+    <div className="space-y-6">
+
+      {/* KPI METRICS */}
+
+      <div>
+        <Flex justifyContent="between" alignItems="center">
+          <div>
+            <Title>Platform Overview</Title>
+
+            <Text>
+              Raw developer activity metrics
+            </Text>
+          </div>
+
+          <Badge color="success">
+            Mock Data
+          </Badge>
+        </Flex>
+      </div>
+
+      <Grid
+        numItems={1}
+        numItemsSm={2}
+        numItemsLg={4}
+        className="gap-5"
+      >
+
+        <MetricCard
+          title="Total Commits"
+          value={dashboardMetrics.totalCommits}
+          subtitle="GitHub commit events"
+          icon="⑂"
+          color="bg-blue-100 text-blue-600"
+        />
+
+        <MetricCard
+          title="IDE Hours"
+          value={`${dashboardMetrics.ideHours}h`}
+          subtitle="Coding activity duration"
+          icon="⌨"
+          color="bg-violet-100 text-violet-600"
+        />
+
+        <MetricCard
+          title="Slack Messages"
+          value={dashboardMetrics.slackMessages}
+          subtitle="Communication events"
+          icon="▤"
+          color="bg-amber-100 text-amber-600"
+        />
+
+        <MetricCard
+          title="Total Events"
+          value={dashboardMetrics.totalEvents}
+          subtitle="Across all three sources"
+          icon="◈"
+          color="bg-emerald-100 text-emerald-600"
+        />
+
+      </Grid>
+
+      {/* SECONDARY METRICS */}
+
+      <Grid
+        numItems={1}
+        numItemsSm={3}
+        className="gap-5"
+      >
+
+        <Card>
+          <Text>GitHub Events</Text>
+          <Metric>{dashboardMetrics.githubEvents}</Metric>
+          <Text>Collected commit events</Text>
+        </Card>
+
+        <Card>
+          <Text>IDE Events</Text>
+          <Metric>{dashboardMetrics.ideEvents}</Metric>
+          <Text>Collected IDE activity events</Text>
+        </Card>
+
+        <Card>
+          <Text>Slack Events</Text>
+          <Metric>{dashboardMetrics.slackEvents}</Metric>
+          <Text>Collected Slack events</Text>
+        </Card>
+
+      </Grid>
+
+      {/* ACTIVITY CHARTS */}
+
+      <Grid
+        numItems={1}
+        numItemsLg={2}
+        className="gap-5"
+      >
+
+        <Card className="rounded-xl shadow-sm">
+
+          <Flex justifyContent="between" alignItems="center">
+            <div>
+              <Title>Developer Activity</Title>
+
+              <Text>
+                Weekly activity across platforms
+              </Text>
+            </div>
+
+            <Badge color="blue">
+              This Week
+            </Badge>
+          </Flex>
+
+          <BarChart
+            className="mt-6 h-72"
+            data={activityData}
+            index="day"
+            categories={["Commits", "Messages", "IDE"]}
+            colors={["blue", "violet", "cyan"]}
+            yAxisWidth={40}
+            showLegend
+          />
+
+        </Card>
+
+        <Card className="rounded-xl shadow-sm">
+
+          <Title>Activity Sources</Title>
+
+          <Text>
+            Events collected from different platforms
+          </Text>
+
+          <DonutChart
+            className="mt-6 h-72"
+            data={sourceData}
+            category="events"
+            index="name"
+            colors={["blue", "violet", "cyan"]}
+            showAnimation
+          />
+
+        </Card>
+
+      </Grid>
+
+      {/* TEAM PERFORMANCE */}
+
+      <Card className="rounded-xl shadow-sm">
+
+        <Flex justifyContent="between" alignItems="center">
+
+          <div>
+            <Title>Team Performance</Title>
+
+            <Text>
+              Developer activity overview
+            </Text>
+          </div>
+
+          <Badge color="success">
+            4 Members
+          </Badge>
+
+        </Flex>
+
+        <div className="overflow-x-auto mt-5">
+
+          <table className="w-full text-sm text-left">
+
+            <thead>
+              <tr className="border-b text-gray-500">
+                <th className="py-3 pr-4">Developer</th>
+                <th className="py-3 pr-4">Role</th>
+                <th className="py-3 pr-4">Commits</th>
+                <th className="py-3 pr-4">IDE Hours</th>
+                <th className="py-3 min-w-32">Flow Score</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              {developers.map((dev) => (
+                <tr
+                  key={dev.name}
+                  className="border-b last:border-0"
+                >
+
+                  <td className="py-4 pr-4 font-semibold">
+                    {dev.name}
+                  </td>
+
+                  <td className="py-4 pr-4 text-gray-500">
+                    {dev.role}
+                  </td>
+
+                  <td className="py-4 pr-4">
+                    {dev.commits}
+                  </td>
+
+                  <td className="py-4 pr-4">
+                    {dev.ideHours}h
+                  </td>
+
+                  <td className="py-4 min-w-32">
+
+                    <Flex justifyContent="between">
+                      <Text>{dev.flow}%</Text>
+                    </Flex>
+
+                    <ProgressBar
+                      value={dev.flow}
+                      color="violet"
+                      className="mt-2"
+                    />
+
+                  </td>
+
+                </tr>
+              ))}
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </Card>
+
+      {/* FLOW STATE SUMMARY */}
+
+      <Grid
+        numItems={1}
+        numItemsSm={2}
+        className="gap-5"
+      >
+
+        <Card className="rounded-xl shadow-sm">
+
+          <Title>Developer Flow State</Title>
+
+          <Metric className="mt-4">
+            {dashboardMetrics.averageFlowScore}%
+          </Metric>
+
+          <Text>
+            Average flow score across the team
+          </Text>
+
+          <ProgressBar
+            value={dashboardMetrics.averageFlowScore}
+            color="violet"
+            className="mt-5"
+          />
+
+        </Card>
+
+        <Card className="rounded-xl shadow-sm">
+
+          <Title>Uninterrupted Coding</Title>
+
+          <Metric className="mt-4">
+            {dashboardMetrics.uninterruptedHours}h
+          </Metric>
+
+          <Text>
+            Total uninterrupted coding time
+          </Text>
+
+          <ProgressBar
+            value={74}
+            color="blue"
+            className="mt-5"
+          />
+
+        </Card>
+
+      </Grid>
+
+    </div>
+  );
+}
+
+// ==========================================
+// 6. PLACEHOLDER PAGES
+// ==========================================
+
+function PlaceholderPage({ title }) {
+  return (
+    <Card className="rounded-xl shadow-sm">
+
+      <Title>{title}</Title>
+
+      <Text className="mt-2">
+        This module will be developed in the next project phase.
+      </Text>
+
+      <div className="mt-4">
+        <Badge color="blue">
+          Under Development
+        </Badge>
+      </div>
+
+    </Card>
+  );
+}
+
+// ==========================================
+// 7. MAIN APPLICATION
+// ==========================================
+
+function App() {
+  const [activePage, setActivePage] = useState("Overview");
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const renderPage = () => {
+    switch (activePage) {
+      case "Overview":
+        return <Overview />;
+
+      case "Developers":
+        return (
+          <PlaceholderPage title="Developer Analytics" />
+        );
+
+      case "GitHub Activity":
+        return (
+          <PlaceholderPage title="GitHub Activity" />
+        );
+
+      case "Slack Activity":
+        return (
+          <PlaceholderPage title="Slack Activity" />
+        );
+
+      case "Flow Analytics":
+        return (
+          <PlaceholderPage title="Flow-State Analytics" />
+        );
+
+      default:
+        return (
+          <PlaceholderPage title={activePage} />
+        );
     }
-  }
+  };
 
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
+  return (
+    <div className="min-h-screen bg-slate-50 lg:flex">
 
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
+      <Sidebar
+        activePage={activePage}
+        setActivePage={(page) => {
+          setActivePage(page);
+          setMobileOpen(false);
+        }}
+        mobileOpen={mobileOpen}
+      />
+
+      <div className="flex-1 min-w-0">
+
+        <Header
+          activePage={activePage}
+          setMobileOpen={setMobileOpen}
+        />
+
+        <main className="p-4 md:p-8 max-w-[1600px] mx-auto">
+
+          {renderPage()}
+
+          <footer className="mt-8 py-5 border-t border-gray-200 text-center">
+
+            <Text>
+              ©️ 2026 CogniStream | Developer Flow-State & Cognitive Load Analytics
+            </Text>
+
+          </footer>
+
+        </main>
+
+      </div>
+
+    </div>
+  );
 }
 
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
-}
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
-}
-
-.ticks {
-  position: relative;
-  width: 100%;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
-
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
-}
+export default App;
