@@ -1,0 +1,4 @@
+CREATE DATABASE IF NOT EXISTS cognistream;
+USE cognistream;
+
+SHOW DATABASES;
