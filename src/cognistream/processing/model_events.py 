@@ -1,0 +1,59 @@
+import json
+import os
+
+import polars as pl
+import clickhouse_connect
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# 1. Connect to ClickHouse Cloud
+client = clickhouse_connect.get_client(
+    host=os.getenv("CLICKHOUSE_HOST"),
+    port=int(os.getenv("CLICKHOUSE_PORT", "8443")),
+    username=os.getenv("CLICKHOUSE_USER"),
+    password=os.getenv("CLICKHOUSE_PASSWORD"),
+    database=os.getenv("CLICKHOUSE_DATABASE", "cognistream"),
+    secure=True,
+)
+
+# 2. Read raw events
+result = client.query("""
+    SELECT
+        source,
+        event_id,
+        developer_id,
+        event_type,
+        event_time,
+        payload
+    FROM cognistream.raw_developer_events
+""")
+
+raw_df = pl.DataFrame(
+    result.result_rows,
+    schema=[
+        "source",
+        "event_id",
+        "developer_id",
+        "event_type",
+        "event_time",
+        "payload",
+    ],
+    orient="row",
+)
+
+# 3. Parse JSON payload safely
+def parse_payload(value):
+    try:
+        parsed = json.loads(value) if value else {}
+        return parsed if isinstance(parsed, dict) else {}
+    except (json.JSONDecodeError, TypeError):
+        return {}
+
+
+def get_text(payload, *keys):
+    for key in keys:
+        value = payload.get(key)
+        if value is not None:
+            return str(value)
+    return ""
