@@ -56,4 +56,57 @@ def prepare_events():
 
     return rows
 
+def load_to_clickhouse(rows):
 
+    if not rows:
+        print("No events available for insertion.")
+        return
+
+    client = None
+
+    try:
+        client = get_clickhouse_client()
+
+        client.insert(
+            "raw_developer_events",
+            rows,
+            column_names=[
+                "source",
+                "event_id",
+                "developer_id",
+                "event_type",
+                "event_time",
+                "payload"
+            ]
+        )
+
+        print(f"\nSuccessfully loaded {len(rows)} events into ClickHouse.")
+
+    except Exception as error:
+        print(f"ClickHouse insertion failed: {error}")
+        raise
+
+    finally:
+        if client is not None:
+            client.close()
+
+
+def run_ingestion():
+
+    try:
+        rows = prepare_events()
+
+        load_to_clickhouse(rows)
+
+        print("\n" + "=" * 50)
+        print("COGNISTREAM INGESTION COMPLETED")
+        print(f"Total events processed: {len(rows)}")
+        print("=" * 50)
+
+    except Exception as error:
+        print(f"\nINGESTION FAILED: {error}")
+        raise
+
+
+if __name__ == "__main__":
+    run_ingestion()
