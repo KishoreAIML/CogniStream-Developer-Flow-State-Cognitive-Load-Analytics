@@ -57,3 +57,86 @@ def get_text(payload, *keys):
         if value is not None:
             return str(value)
     return ""
+
+def get_duration(payload):
+    for key in ("duration_seconds", "duration", "duration_in_seconds"):
+        value = payload.get(key)
+        if value is not None:
+            try:
+                return max(0, int(float(value)))
+            except (ValueError, TypeError):
+                pass
+    return 0
+
+
+modeled_rows = []
+
+for row in raw_df.iter_rows(named=True):
+    payload = parse_payload(row["payload"])
+
+    modeled_rows.append({
+        "source": row["source"],
+        "event_id": row["event_id"],
+        "developer_id": row["developer_id"],
+        "event_type": row["event_type"],
+        "event_time": row["event_time"],
+        "username": get_text(payload, "username", "user_name"),
+        "repository": get_text(payload, "repository", "repo"),
+        "branch": get_text(payload, "branch"),
+        "channel": get_text(payload, "channel", "channel_name"),
+        "file_name": get_text(payload, "file_name", "file"),
+        "duration_seconds": get_duration(payload),
+        "payload": row["payload"],
+    })
+
+# 4. Create standardized DataFrame
+if not modeled_rows:
+    print("No raw events found.")
+    client.close()
+    raise SystemExit(0)
+
+df = pl.DataFrame(modeled_rows)
+
+# 5. Clean and validate
+df = (
+    df
+    .with_columns([
+        pl.col("source").str.strip_chars().str.to_lowercase(),
+        pl.col("event_id").str.strip_chars(),
+        pl.col("developer_id").str.strip_chars(),
+        pl.col("event_type").str.strip_chars().str.to_lowercase(),
+        pl.col("duration_seconds").cast(pl.UInt32, strict=False).fill_null(0),
+    ])
+    .filter(
+        (pl.col("event_id") != "")
+        & (pl.col("developer_id") != "")
+        & (pl.col("source").is_in(["github", "slack", "ide"]))
+    )
+    .unique(subset=["source", "event_id"], keep="last")
+)
+
+# 6. Load standardized events into ClickHouse
+columns = [
+    "source",
+    "event_id",
+    "developer_id",
+    "event_type",
+    "event_time",
+    "username",
+    "repository",
+    "branch",
+    "channel",
+    "file_name",
+    "duration_seconds",
+    "payload",
+]
+
+client.insert(
+    "developer_events",
+    df.select(columns).rows(),
+    column_names=columns,
+)
+
+print(f"Modeled {df.height} events successfully.")
+
+client.close()    
